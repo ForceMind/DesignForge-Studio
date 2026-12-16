@@ -1,4 +1,5 @@
 import {
+  assertQualityReport,
   buildQualityReport,
   qualityContext,
   qualityReportIsCurrent,
@@ -160,6 +161,7 @@ const defaultQualityView = () => ({
   widthMode: "preview",
   expansion: false,
   group: "all",
+  rule: "all",
   severity: "all",
   visible: 30,
 });
@@ -862,12 +864,17 @@ async function runQuality() {
     project === snapshot &&
     JSON.stringify(context) === JSON.stringify(currentQualityContext());
   const read = (main, scale, board) => {
+    const observations = [];
     const width =
       Math.round((main.getBoundingClientRect().width / scale) * 100) / 100;
     return width > 0
       ? {
           width,
-          findings: auditRenderedBoard(main, { scale, quality: { board } }),
+          findings: auditRenderedBoard(main, {
+            scale,
+            quality: { board, observations },
+          }),
+          observations,
           ...(context.scenario === "normal-and-text-expansion"
             ? {
                 expanded: auditTextExpansion(main, {
@@ -907,14 +914,34 @@ async function runQuality() {
       pointerEvents: "none",
     });
     const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${exportStyles}</style>${renderBoard(
+    const themed = { ...snapshot, activeTheme: sample.theme };
+    root.innerHTML = `<style>${exportStyles}.df-node{transition:none!important}</style>${renderBoard(
       { ...board, w: sample.width, $referenceSize: { w: board.w, h: board.h } },
-      effectiveTokens(snapshot),
-      snapshot,
+      sample.theme === null ? snapshot.tokens : effectiveTokens(themed),
+      themed,
     )}`;
     document.body.appendChild(host);
     try {
       const main = root.querySelector(".df-board");
+      if (sample.controlState) {
+        for (const el of main.querySelectorAll(
+          "button.df-node,input.df-node",
+        )) {
+          if (
+            (sample.controlState === "loading" && !el.matches("button")) ||
+            (sample.controlState === "error" && !el.matches("input")) ||
+            el.matches(":disabled,[aria-invalid=true]")
+          )
+            continue;
+          el.dataset.dfState = sample.controlState;
+          if (["disabled", "loading"].includes(sample.controlState))
+            el.disabled = true;
+          if (sample.controlState === "loading")
+            el.setAttribute("aria-busy", "true");
+          if (sample.controlState === "error")
+            el.setAttribute("aria-invalid", "true");
+        }
+      }
       main.getBoundingClientRect();
       await document.fonts.ready;
       if (!valid()) return;
@@ -925,7 +952,10 @@ async function runQuality() {
     }
   }
   if (!valid()) return;
-  qualityReport = buildQualityReport(snapshot, context, measurements);
+  qualityReport = assertQualityReport(
+    buildQualityReport(snapshot, context, measurements),
+  );
+  qualityView.rule = "all";
   qualityView.visible = 30;
   if (rightTab === "audit") {
     renderRight();
@@ -3281,6 +3311,7 @@ function bindStatic() {
         "quality-widthMode",
         "quality-expansion",
         "quality-group",
+        "quality-rule",
         "quality-severity",
       ].includes(e.target.id)
     ) {
@@ -3288,6 +3319,7 @@ function bindStatic() {
         field = id.slice("quality-".length);
       qualityView[field] =
         field === "expansion" ? e.target.checked : e.target.value;
+      if (field === "group") qualityView.rule = "all";
       if (qualityView.scope === "project") qualityView.widthMode = "preview";
       qualityView.visible = 30;
       renderRight();
@@ -3658,7 +3690,7 @@ function bindStatic() {
       if (issue.dataset.qualityRule && !qualityCurrent()) return;
       if (
         issue.dataset.qualityRule &&
-        qualityReport.context.widthMode === "matrix"
+        ["matrix", "breakpoints"].includes(qualityReport.context.widthMode)
       ) {
         previewWidths.set(
           issue.dataset.auditboard,

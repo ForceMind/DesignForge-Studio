@@ -374,6 +374,8 @@ test("measured component row and flow controls expose witnesses without changing
     report.findings.find((f) => f.ruleId === "QC01").evidence.differences[0],
   ).toMatchObject({ actual: "#5C4ACF", reference: "$primary" });
   expect(report.findings.find((f) => f.ruleId === "QG03").nodeId).toBe("act2");
+  await page.locator("#quality-rule").selectOption("QG02");
+  await expect(page.locator('[data-quality-rule="QC01"]')).toHaveCount(0);
   const row = page.locator('[data-quality-rule="QG02"]');
   await row.locator("..").locator("summary").click();
   await page.screenshot({ path: info.outputPath("quality-peers.png") });
@@ -383,3 +385,155 @@ test("measured component row and flow controls expose witnesses without changing
   );
   expect(await stored(page)).toBe(before);
 });
+
+test("custom boundaries, isolated theme and control evidence, and mixed script ranges stay read-only", async ({
+  page,
+}, info) => {
+  const p = fixture();
+  p.themes = { night: { primary: "#FFFFFF" } };
+  const button = p.boards[0].nodes.find((n) => n.id === "responsive");
+  button.style.fill = "$primary";
+  button.style.color = "#FFFFFF";
+
+  await open(page, p);
+  const before = await stored(page);
+  const measure = async (mode) => {
+    await page.locator("#quality-widthMode").selectOption(mode);
+    await run(page);
+    const report = await download(page);
+    await expect(page.locator("[data-quality-stage]")).toHaveCount(0);
+    expect(await stored(page)).toBe(before);
+    return report;
+  };
+  const boundaries = await measure("breakpoints");
+  expect(boundaries.coverage.map((c) => c.measuredWidth)).toEqual([
+    600, 601, 800,
+  ]);
+  expect(
+    boundaries.findings
+      .filter((f) => f.ruleId === "QI01" && f.nodeId === "responsive")
+      .map((f) => f.width),
+  ).toEqual([600]);
+  const type = boundaries.coverage[0].observations.find(
+    (o) => o.nodeId === "clip",
+  );
+  expect(type.glyphFallback).toBe("unverified");
+  for (const key of ["cjk", "latin", "number"])
+    expect(type.samples[key].fragmentHeightPx).toBeGreaterThan(0);
+  const themes = await measure("themes");
+  expect(
+    themes.findings
+      .filter((f) => f.ruleId === "QC02" && f.nodeId === "responsive")
+      .map((f) => f.theme),
+  ).toEqual(["night"]);
+  const states = await measure("states");
+  const observed = (state, id) =>
+    states.coverage
+      .find((c) => c.controlState === state)
+      .observations.find((o) => o.nodeId === id);
+  expect(observed("focus", "responsive")).toMatchObject({
+    outlineWidth: "2px",
+    recognizability: "unverified",
+  });
+  expect(observed("disabled", "responsive").disabled).toBe(true);
+  expect(observed("loading", "responsive").beforeWidth).toBe("12px");
+  expect(observed("loading", "expand")).toBeUndefined();
+  expect(observed("error", "expand").invalid).toBe(true);
+  expect(observed("focus", "off")).toBeUndefined();
+  expect(
+    states.findings.some(
+      (f) =>
+        f.ruleId === "QC02" &&
+        f.nodeId === "responsive" &&
+        f.controlState === "focus",
+    ),
+  ).toBe(true);
+  await expect(page.locator("#world [data-df-state]")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("quality-states.png") });
+});
+
+test("Chromium records actual platform fonts and glyph counts for the mixed fixture", async ({
+  page,
+  browserName,
+}, info) => {
+  test.skip(
+    browserName !== "chromium",
+    "CSS.getPlatformFontsForNode is a Chromium DevTools method",
+  );
+  await open(page);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
+    const { root } = await session.send("DOM.getDocument");
+    const { nodeId } = await session.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: '#world [data-node-id="clip"]',
+    });
+    const { fonts } = await session.send("CSS.getPlatformFontsForNode", {
+      nodeId,
+    });
+    expect(fonts.some((f) => f.glyphCount > 0 && f.familyName)).toBe(true);
+    await fs.writeFile(
+      info.outputPath("platform-fonts.json"),
+      JSON.stringify(fonts, null, 2),
+    );
+  } finally {
+    await session.detach();
+  }
+});
+
+for (const name of [
+  "Orbit",
+  "Studio",
+  "Launch",
+  "Messages",
+  "Kanban",
+  "GameHUD",
+]) {
+  test("read-only quality matrix for " + name, async ({ page }, info) => {
+    const p = JSON.parse(
+      await fs.readFile(
+        new URL("../../examples/" + name + ".project.json", import.meta.url),
+        "utf8",
+      ),
+    );
+    await page.goto("/");
+    await page.locator("#upload-json").setInputFiles({
+      name: name + ".json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(p)),
+    });
+    await page
+      .locator('[data-board="' + p.boards[0].id + '"]')
+      .first()
+      .click();
+    await page.locator('[data-righttab="audit"]').click();
+    const before = await stored(page);
+    await page.locator("#quality-expansion").check();
+    for (const mode of ["matrix", "themes"]) {
+      await page.locator("#quality-widthMode").selectOption(mode);
+      await run(page);
+      const report = await download(page);
+      expect(report.context.scenario).toBe("normal-and-text-expansion");
+      expect(report.coverage.map((c) => c.measuredWidth)).toEqual(
+        mode === "matrix"
+          ? [390, 768, 1440]
+          : Array(1 + Object.keys(p.themes || {}).length).fill(p.boards[0].w),
+      );
+      expect(
+        report.coverage.every(
+          (c) =>
+            c.status === "measured" || (c.status === "partial" && c.reason),
+        ),
+      ).toBeTruthy();
+      expect(report.baseHash).toBe(hashProject(JSON.parse(before)));
+      await fs.writeFile(
+        info.outputPath(name + "-" + mode + ".json"),
+        JSON.stringify(report, null, 2),
+      );
+    }
+    expect(await stored(page)).toBe(before);
+  });
+}

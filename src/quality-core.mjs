@@ -1,3 +1,5 @@
+import { collectBoardBreakpoints } from "./board-breakpoints.mjs";
+import { INTERACTION_STATES } from "./interaction-states.mjs";
 import { hashProject } from "./core.mjs";
 import { flattenNodes } from "./tree.mjs";
 
@@ -5,7 +7,7 @@ export const QUALITY_FORMAT = "designforge.quality-report";
 export const QUALITY_LIMIT = 240;
 export const QUALITY_SAMPLE_WIDTHS = Object.freeze([390, 768, 1440]);
 export const qualitySampleKey = (view) =>
-  JSON.stringify([view.boardId, view.width]);
+  JSON.stringify([view.boardId, view.width, view.theme, view.controlState]);
 export const QUALITY_SCOPES = Object.freeze(["selection", "board", "project"]);
 
 // Two dimensions: what was observed, and how strongly it should be interpreted.
@@ -107,8 +109,8 @@ const CODE_TO_RULE = {
   LOCAL_CONTRAST: "QC02",
 };
 export const QUALITY_LIMITATIONS = Object.freeze([
-  "仅检查列出的画板宽度与当前项目主题；未覆盖全部断点、真机和完整键盘流程。",
-  "控件预览覆盖仅记录强制状态；默认以外的原生交互状态没有逐项测试。",
+  "仅检查列出的视图，未执行各维度的全排列。混排范围高度不等于字形墨迹高度。",
+  "控件状态只测隔离样式或当前预览。无适用控件或无证据时未验证，真实键盘、辅助技术及业务操作未验证。",
   "不判断遮挡、透明叠色、真实字形回退、语义层级和完整 WCAG；建议不代表设计错误。",
 ]);
 const round = (n) => Math.round(n * 100) / 100;
@@ -226,8 +228,10 @@ export function qualityContext(
 ) {
   if (!QUALITY_SCOPES.includes(scope)) throw Error("Unknown quality scope");
   if (
-    !["preview", "matrix"].includes(widthMode) ||
-    (widthMode === "matrix" && scope === "project")
+    !["preview", "matrix", "breakpoints", "themes", "states"].includes(
+      widthMode,
+    ) ||
+    (widthMode !== "preview" && scope === "project")
   )
     throw Error("Size comparison requires a board or a selection");
   const boards =
@@ -241,6 +245,41 @@ export function qualityContext(
     if (!roots.length || roots.some((id) => !known.has(id)))
       throw Error("Select at least one existing layer");
   }
+  const samples = boards.flatMap((b) => {
+    const base = {
+      boardId: b.id,
+      width: widthFor(b),
+      theme: project.activeTheme || null,
+      forcedState: null,
+      controlState: null,
+    };
+    switch (widthMode) {
+      case "matrix":
+        return QUALITY_SAMPLE_WIDTHS.map((width) => ({ ...base, width }));
+      case "breakpoints": {
+        const widths = new Set([b.w]);
+        for (const { maxWidth } of collectBoardBreakpoints(b, project)) {
+          widths.add(maxWidth);
+          if (maxWidth < 2400) widths.add(Math.min(2400, maxWidth + 1));
+        }
+        return [...widths]
+          .sort((a, b) => a - b)
+          .map((width) => ({ ...base, width }));
+      }
+      case "themes":
+        return [null, ...Object.keys(project.themes || {}).sort()].map(
+          (theme) => ({ ...base, theme }),
+        );
+      case "states":
+        return [null, ...INTERACTION_STATES].map((controlState) => ({
+          ...base,
+          controlState,
+        }));
+      default:
+        return [{ ...base, forcedState: stateFor(b) }];
+    }
+  });
+  const limit = widthMode === "breakpoints" ? 24 : samples.length;
   return {
     scope,
     widthMode,
@@ -248,15 +287,8 @@ export function qualityContext(
     theme: project.activeTheme || null,
     locale,
     scenario: expansion ? "normal-and-text-expansion" : "normal",
-    boards: boards.flatMap((b) =>
-      (widthMode === "matrix" ? QUALITY_SAMPLE_WIDTHS : [widthFor(b)]).map(
-        (width) => ({
-          boardId: b.id,
-          width,
-          forcedState: widthMode === "matrix" ? null : stateFor(b),
-        }),
-      ),
-    ),
+    boards: samples.slice(0, limit),
+    omittedViews: Math.max(0, samples.length - limit),
   };
 }
 export function qualityReportIsCurrent(report, project, context) {
@@ -305,12 +337,23 @@ export function buildQualityReport(
       context.scenario === "normal-and-text-expansion" &&
       (!measured?.expanded ||
         measured.expanded.some((f) => f.code === "AUDIT_LIMIT"));
+    const observations = structuredClone(
+      (measured?.observations || []).filter((o) => ids.has(o.nodeId)),
+    );
+    const missingControl =
+      view.controlState &&
+      !observations.some(
+        (o) => o.ruleId === "QI02" && o.state === view.controlState,
+      );
     coverage.push({
       boardId: board.id,
       width: view.width,
+      theme: view.theme,
+      controlState: view.controlState,
+      observations,
       status: !measured
         ? "unavailable"
-        : incomplete || scenarioIncomplete
+        : incomplete || scenarioIncomplete || missingControl
           ? "partial"
           : "measured",
       ...(measured ? { measuredWidth: measured.width } : {}),
@@ -318,7 +361,9 @@ export function buildQualityReport(
         ? "找不到可测量画板。"
         : incomplete || scenarioIncomplete
           ? "测量或文字模拟达到预算，部分内容未检查。"
-          : null,
+          : missingControl
+            ? "范围内无可测控件状态，未验证。"
+            : null,
     });
     for (let f of [
       ...(measured?.findings || []),
@@ -349,6 +394,8 @@ export function buildQualityReport(
       const key = JSON.stringify([
         board.id,
         view.width,
+        view.theme,
+        view.controlState,
         ruleId,
         scenario,
         pair ?? [f.nodeId, f.sourceId || null],
@@ -366,6 +413,8 @@ export function buildQualityReport(
         basis: rule.basis,
         boardId: board.id,
         width: view.width,
+        theme: view.theme,
+        controlState: view.controlState,
         nodeId: f.nodeId,
         sourceId: f.sourceId || null,
         relatedNodeId: f.relatedNodeId || null,
@@ -390,4 +439,133 @@ export function buildQualityReport(
     limits: { maxFindings, truncated },
     limitations: [...QUALITY_LIMITATIONS],
   };
+}
+
+// Validate before publishing a browser snapshot. This is not an import API.
+export function assertQualityReport(report) {
+  const fail = () => {
+    throw Error("Invalid quality report or missing measurement evidence");
+  };
+  const finite = Number.isFinite;
+  const rect = (r) => r && [r.x, r.y, r.w, r.h].every(finite);
+  const context = report?.context;
+  if (
+    report?.format !== QUALITY_FORMAT ||
+    report.version !== 1 ||
+    !/^[a-f0-9]{8}$/.test(report.baseHash) ||
+    !QUALITY_SCOPES.includes(context?.scope) ||
+    !Array.isArray(context.boards) ||
+    !context.boards.length ||
+    !Array.isArray(report.coverage) ||
+    report.coverage.length !== context.boards.length ||
+    !Array.isArray(report.findings) ||
+    !Number.isInteger(report.limits?.maxFindings) ||
+    report.limits.maxFindings < 1 ||
+    report.limits.maxFindings > QUALITY_LIMIT ||
+    report.findings.length > report.limits.maxFindings ||
+    typeof report.limits.truncated !== "boolean"
+  )
+    fail();
+  const keys = new Set();
+  for (const [i, c] of report.coverage.entries()) {
+    if (
+      !c ||
+      !c.boardId ||
+      !finite(c.width) ||
+      c.width <= 0 ||
+      qualitySampleKey(c) !== qualitySampleKey(context.boards[i]) ||
+      !["measured", "partial", "unavailable"].includes(c.status) ||
+      !Array.isArray(c.observations) ||
+      c.observations.length > 80 ||
+      (c.status !== "measured" && !c.reason) ||
+      (c.status !== "unavailable" &&
+        !(finite(c.measuredWidth) && c.measuredWidth > 0))
+    )
+      fail();
+    if (c.status !== "unavailable") keys.add(qualitySampleKey(c));
+    for (const o of c.observations) {
+      if (
+        !o?.nodeId ||
+        !(
+          (o.ruleId === "QT03" &&
+            o.glyphFallback === "unverified" &&
+            o.samples) ||
+          (o.ruleId === "QI02" &&
+            INTERACTION_STATES.includes(o.state) &&
+            o.recognizability === "unverified")
+        )
+      )
+        fail();
+    }
+  }
+  for (const f of report.findings) {
+    const rule = QUALITY_RULES[f?.ruleId],
+      e = f?.evidence;
+    if (
+      !rule ||
+      !e ||
+      !keys.has(qualitySampleKey(f)) ||
+      !f.nodeId ||
+      f.group !== rule.group ||
+      f.severity !== rule.severity ||
+      f.basis !== rule.basis ||
+      !["normal", "text-expansion"].includes(f.scenario)
+    )
+      fail();
+    switch (f.ruleId) {
+      case "QG01":
+        if (
+          ![e.innerRadiusPx, e.suggestedRadiusPx, e.insetFromOuterEdgePx].every(
+            finite,
+          )
+        )
+          fail();
+        break;
+      case "QG02":
+      case "QG03":
+      case "QC01":
+        if (
+          !e.condition ||
+          !Array.isArray(e.differences) ||
+          !e.differences.length ||
+          e.differences.some(
+            (d) =>
+              !d.referenceNodeId ||
+              !d.field ||
+              (f.ruleId === "QC01"
+                ? typeof d.reference !== "string" ||
+                  typeof d.actual !== "string"
+                : !finite(d.deltaPx)),
+          )
+        )
+          fail();
+        break;
+      case "QG05":
+        if (!rect(e.bounds)) fail();
+        break;
+      case "QG06":
+        if (!rect(e.overlap) || !finite(e.overlapArea)) fail();
+        break;
+      case "QT01":
+        if (!finite(e.fontSizePx)) fail();
+        break;
+      case "QT02":
+      case "QT05":
+        if (
+          !e.scope ||
+          !(finite(e.measuredGlyphRects) || finite(e.measuredTextWidth))
+        )
+          fail();
+        break;
+      case "QC02":
+        if (!finite(e.ratio) || !finite(e.reference)) fail();
+        break;
+      case "QI01":
+        if (!rect(e.rect)) fail();
+        break;
+      default:
+        fail();
+    }
+  }
+  return report;
 }

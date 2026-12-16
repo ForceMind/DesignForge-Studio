@@ -1,5 +1,11 @@
 # M1 验证记录
 
+## 2026-12-16 本地质量检查
+
+- [上轮重验](https://github.com/ForceMind/DesignForge-Studio/actions/runs/44534705956) 四个任务成功。[同类比较](https://github.com/ForceMind/DesignForge-Studio/actions/runs/49771197126) Chrome 158 通过 148 项，Firefox、WebKit 各通过 142 项，各跳过 6 项 Chrome 像素测试。Firefox 缩放导致同间距产生约 0.02 px 差异，统一按 CSS 像素分组并保留原始小数证据。未改基准。
+- 扩展测量后本地 Node 233 项通过，Chromium 质量套件 12 项通过，Firefox 11 项通过、1 项 CDP 专属测试跳过。WebKit 本机缺 GTK4 与 Graphene，使用 Actions。Orbit 校验 21a89182，3 画板 170 节点。六份原始工程分别运行三宽度及主题测量，均启用文字压力。
+- 本地混排测试的 CDP 记录 Noto Sans CJK SC 2 个字形和 Noto Sans 18 个字形。该值依赖环境，测试只要求真实字体记录。
+
 ## 本地设计质量验收（2026-11-19）
 
 - [报告规则、范围及限制](QUALITY_REPORT.md)；[需求 Issue #2](https://github.com/ForceMind/DesignForge-Studio/issues/2)。工作台提供本地、只读证据报告，未完成整个 P0 或智能精修路线。

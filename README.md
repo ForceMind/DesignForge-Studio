@@ -97,7 +97,7 @@ node tools/forge.mjs apply examples/Orbit.project.json examples/Rename-revenue.p
 正常CI使用`updateSnapshots: none`；维护者需要在相同环境显式运行`npx playwright test visual-baselines --update-snapshots`，查看原始PNG后提交基准。不能用自动重写基准掩盖回归。
 
 
-## 新增研发需求：设计质量引擎与智能精修（规划中）
+## 新增研发需求：设计质量引擎与智能精修（分阶段实现）
 
 已将设计细节规范、中文排版、模板化风险提示、可解释 UI 质量审计、逐项审批的 Auto Polish 纳入后续阶段。
 
@@ -105,4 +105,4 @@ node tools/forge.mjs apply examples/Orbit.project.json examples/Rename-revenue.p
 - [P0–P3 实施与验收清单](docs/DESIGN_QUALITY_BACKLOG.md)
 - [分阶段路线图](docs/ROADMAP.md)
 
-**提示**：以上是新增需求，当前 alpha.8 尚**未**实现质量规则引擎或模型驱动的自动精修。已有基础静态/浏览器检查和 Agent Patch 不等于上述功能完成。
+本地质量检查已支持同类比较、断点边界、主题与控件状态采样。实际覆盖和未验证项见[质量报告](docs/QUALITY_REPORT.md)。模型驱动的自动精修仍未交付。

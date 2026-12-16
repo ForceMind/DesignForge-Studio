@@ -1,3 +1,4 @@
+import { controlSample, typographySample } from "./quality-observations.mjs";
 import { comparePeers } from "./quality-peers.mjs";
 import {
   nestedRadiusEvidence,
@@ -490,6 +491,22 @@ export function auditRenderedBoard(
     ) {
       const corner = nestedRadiusEvidence(shape(parent), shape(el));
       if (corner) appendQuality(record, "NESTED_RADIUS", corner);
+    }
+    if (quality?.observations) {
+      const observation =
+        controlSample(el, style(el)) ??
+        (el.matches(".df-text,.df-button,.df-pill")
+          ? typographySample(el, style, hidden, scale)
+          : null);
+      if (observation) {
+        if (quality.observations.length < 80)
+          quality.observations.push({
+            nodeId: record.nodeId,
+            sourceId: record.sourceId ?? null,
+            ...observation,
+          });
+        else limitedQuality = true;
+      }
     }
     if (quality?.board && !sourceId) {
       const s = style(el);

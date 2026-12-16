@@ -1,5 +1,9 @@
 # DesignForge Studio · 当前 Work 交接
 
+## 2026-12-16 质量检查接续
+
+同类间距、对齐、边框、等色 Token、断点边界、主题与状态隔离采样和混排证据已接入。见 [报告](QUALITY_REPORT.md) 和 [验证](VALIDATION.md)。以下旧检查点按日期保留。独立组件定义和嵌套依赖未交付。
+
 ## 2026-11-19 当前检查点：本地设计质量
 
 - [PR #1](https://github.com/ForceMind/DesignForge-Studio/pull/1) 中已实现 P0 的首个可用切片；见 [本地质量操作与协议](QUALITY_REPORT.md)、[实际验证](VALIDATION.md)和 [Issue #2](https://github.com/ForceMind/DesignForge-Studio/issues/2)。原有静态/DOM审计仍可单独运行。

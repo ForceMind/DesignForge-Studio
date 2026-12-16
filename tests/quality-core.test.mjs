@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildQualityReport,
+  assertQualityReport,
   localContrastEvidence,
   nestedRadiusEvidence,
   qualityContext,
@@ -281,4 +282,103 @@ test("a matrix keeps findings distinct by width and never claims measurements fo
       }),
     ),
   );
+});
+
+test("theme and state evidence at identical widths remains distinct and scoped", () => {
+  const p = { ...project, themes: { night: {}, day: {} } };
+  for (const [widthMode, count] of [
+    ["themes", 3],
+    ["states", 7],
+  ]) {
+    const context = qualityContext(p, {
+      widthMode,
+      scope: "selection",
+      boardId: "board",
+      nodeIds: ["child"],
+    });
+    const measurements = new Map(
+      context.boards.map((v) => [
+        qualitySampleKey(v),
+        {
+          width: v.width,
+          findings: [{ boardId: "board", nodeId: "child", code: "TEXT_CLIP" }],
+          observations: [{ nodeId: "other" }, { nodeId: "child" }],
+        },
+      ]),
+    );
+    assert.equal(measurements.size, count);
+    const report = buildQualityReport(p, context, measurements);
+    assert.equal(report.findings.length, count);
+    assert.ok(report.coverage.every((c) => c.observations.length === 1));
+    assert.equal(
+      qualityReportIsCurrent(
+        report,
+        p,
+        qualityContext(p, { scope: "board", boardId: "board" }),
+      ),
+      false,
+    );
+  }
+});
+test("custom scopes sample the inclusive boundary and its next pixel with a finite budget", () => {
+  const p = {
+    boards: [
+      {
+        id: "b",
+        w: 850,
+        nodes: Array.from({ length: 15 }, (_, i) => ({
+          id: "n" + i,
+          type: "button",
+          responsive: [{ maxWidth: 300 + i * 10, changes: { w: 40 } }],
+        })),
+      },
+    ],
+  };
+  const c = qualityContext(p, {
+    scope: "board",
+    boardId: "b",
+    widthMode: "breakpoints",
+  });
+  assert.equal(c.boards.length, 24);
+  assert.equal(c.omittedViews, 7);
+  assert.deepEqual(
+    c.boards.slice(0, 2).map((v) => v.width),
+    [300, 301],
+  );
+});
+
+test("report publication rejects missing evidence, mismatched views and invalid budgets", () => {
+  const context = qualityContext(project, { scope: "board", boardId: "board" });
+  const report = buildQualityReport(
+    project,
+    context,
+    new Map([
+      [
+        qualitySampleKey(context.boards[0]),
+        {
+          width: 800,
+          findings: [
+            {
+              boardId: "board",
+              nodeId: "child",
+              code: "TOUCH_TARGET",
+              rect: { x: 0, y: 0, w: 24, h: 24 },
+            },
+          ],
+        },
+      ],
+    ]),
+  );
+  assert.equal(assertQualityReport(report), report);
+  for (const mutate of [
+    (r) => delete r.findings[0].evidence.rect,
+    (r) => r.coverage[0].width++,
+    (r) => (r.findings[0].theme = "other"),
+    (r) => (r.limits.maxFindings = 999),
+    (r) => (r.findings[0].ruleId = "UNKNOWN"),
+  ]) {
+    const other = structuredClone(report);
+    mutate(other);
+    assert.throws(() => assertQualityReport(other), /Invalid quality/);
+  }
 });
