@@ -1,3 +1,4 @@
+import { comparePeers } from "./quality-peers.mjs";
 import {
   nestedRadiusEvidence,
   localContrastEvidence,
@@ -490,8 +491,24 @@ export function auditRenderedBoard(
       const corner = nestedRadiusEvidence(shape(parent), shape(el));
       if (corner) appendQuality(record, "NESTED_RADIUS", corner);
     }
+    if (quality?.board && !sourceId) {
+      const s = style(el);
+      Object.assign(record, {
+        exception:
+          el.matches(
+            "[data-df-state],:disabled,[aria-invalid=true],[aria-busy=true]",
+          ) || s.transform !== "none",
+        fill: s.backgroundColor,
+        color: s.color,
+        stroke: s.borderTopColor,
+        borderPx: shape(el).border,
+        radiusPx: shape(el).radius,
+      });
+    }
     records.push(record);
   }
+  if (quality?.board && all.length <= maxNodes)
+    comparePeers(quality.board, records, board.width / scale, appendQuality);
   const findings = auditGeometry(
     records,
     { x: 0, y: 0, w: board.width / scale, h: board.height / scale },

@@ -861,13 +861,13 @@ async function runQuality() {
     !gesture &&
     project === snapshot &&
     JSON.stringify(context) === JSON.stringify(currentQualityContext());
-  const read = (main, scale) => {
+  const read = (main, scale, board) => {
     const width =
       Math.round((main.getBoundingClientRect().width / scale) * 100) / 100;
     return width > 0
       ? {
           width,
-          findings: auditRenderedBoard(main, { scale, quality: true }),
+          findings: auditRenderedBoard(main, { scale, quality: { board } }),
           ...(context.scenario === "normal-and-text-expansion"
             ? {
                 expanded: auditTextExpansion(main, {
@@ -883,18 +883,18 @@ async function runQuality() {
   const measurements = new Map();
   for (const sample of context.boards) {
     const key = qualitySampleKey(sample);
+    const board = snapshot.boards.find((b) => b.id === sample.boardId);
     if (context.widthMode === "preview") {
       const main = $("world").querySelector(
         `[data-artboard="${sample.boardId}"] .df-board`,
       );
       if (main) {
-        const result = read(main, zoom);
+        const result = read(main, zoom, board);
         if (result) measurements.set(key, result);
       }
       continue;
     }
     // Isolate generated styles and responsive selectors from all editing artboards.
-    const board = snapshot.boards.find((b) => b.id === sample.boardId);
     const host = document.createElement("div");
     host.dataset.qualityStage = "";
     host.inert = true;
@@ -918,7 +918,7 @@ async function runQuality() {
       main.getBoundingClientRect();
       await document.fonts.ready;
       if (!valid()) return;
-      const result = read(main, 1);
+      const result = read(main, 1, board);
       if (result) measurements.set(key, result);
     } finally {
       host.remove();

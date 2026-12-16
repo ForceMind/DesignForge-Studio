@@ -152,8 +152,7 @@ const fixture = () => {
 };
 const stored = (page) =>
   page.evaluate((key) => localStorage.getItem(key), storageKey);
-async function open(page) {
-  const p = fixture();
+async function open(page, p = fixture()) {
   expect(validateProject(p)).toEqual([]);
   await page.goto("/");
   await page.locator("#upload-json").setInputFiles({
@@ -327,5 +326,60 @@ test("isolated size comparison triggers the actual breakpoint and leaves the edi
   await expect(page.locator("#preview-width")).toHaveValue("390");
   await expect(live).toHaveCSS("width", "36px");
   await expect(page.locator('[data-prop="name"]')).toHaveValue("responsive");
+  expect(await stored(page)).toBe(before);
+});
+
+test("measured component row and flow controls expose witnesses without changing overrides", async ({
+  page,
+}, info) => {
+  const p = fixture(),
+    template = p.boards[1].nodes[0];
+  p.boards[0].nodes = [
+    {
+      ...node("cards", "frame", 10, 10, 700, 120),
+      children: [0, 150, 300, 460].map((x, i) => ({
+        ...template,
+        id: "card" + i,
+        x,
+        y: i === 3 ? 6 : 0,
+      })),
+    },
+    {
+      ...node("actions", "frame", 10, 180, 500, 90),
+      layout: { mode: "flex", gap: 8 },
+      children: [0, 1, 2].map((i) =>
+        node(
+          "act" + i,
+          "button",
+          0,
+          0,
+          96,
+          48,
+          { fill: i === 2 ? "#5C4ACF" : "$primary", radius: i === 2 ? 12 : 8 },
+          "OK",
+        ),
+      ),
+    },
+  ];
+  await open(page, p);
+  const before = await stored(page);
+  await run(page);
+  const report = await download(page);
+  const layout = report.findings.find((f) => f.ruleId === "QG02");
+  expect(layout.nodeId).toBe("card3");
+  expect(layout.evidence.differences.map((d) => Math.round(d.deltaPx))).toEqual(
+    [10, 6],
+  );
+  expect(
+    report.findings.find((f) => f.ruleId === "QC01").evidence.differences[0],
+  ).toMatchObject({ actual: "#5C4ACF", reference: "$primary" });
+  expect(report.findings.find((f) => f.ruleId === "QG03").nodeId).toBe("act2");
+  const row = page.locator('[data-quality-rule="QG02"]');
+  await row.locator("..").locator("summary").click();
+  await page.screenshot({ path: info.outputPath("quality-peers.png") });
+  await row.click();
+  await expect(page.locator('[data-node-id="card3"]')).toHaveClass(
+    /is-selected/,
+  );
   expect(await stored(page)).toBe(before);
 });

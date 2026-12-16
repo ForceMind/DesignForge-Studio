@@ -18,6 +18,30 @@ export const QUALITY_RULES = Object.freeze({
     guidance:
       "复核边框与留白；若要视觉同心，可考虑建议半径。刻意对比时可以忽略。",
   }),
+  QG02: Object.freeze({
+    group: "geometry",
+    severity: "suggestion",
+    basis: "heuristic",
+    title: "同变体间距或对齐差异",
+    guidance:
+      "对照同父级等尺寸的多数样本复核。用途不同、光学偏移或品牌强调时可忽略。",
+  }),
+  QG03: Object.freeze({
+    group: "geometry",
+    severity: "suggestion",
+    basis: "heuristic",
+    title: "同组控件边框或圆角差异",
+    guidance:
+      "对照同父级等尺寸的多数样本复核。用途不同、光学偏移或品牌强调时可忽略。",
+  }),
+  QC01: Object.freeze({
+    group: "color",
+    severity: "suggestion",
+    basis: "heuristic",
+    title: "同组控件颜色 Token 差异",
+    guidance:
+      "对照同父级等尺寸的多数样本复核。用途不同、光学偏移或品牌强调时可忽略。",
+  }),
   QG05: Object.freeze({
     group: "geometry",
     severity: "review",
@@ -70,6 +94,9 @@ export const QUALITY_RULES = Object.freeze({
   }),
 });
 const CODE_TO_RULE = {
+  PEER_LAYOUT: "QG02",
+  PEER_EDGE: "QG03",
+  PEER_TOKEN: "QC01",
   NESTED_RADIUS: "QG01",
   RENDER_OVERFLOW: "QG05",
   COLLISION: "QG06",
