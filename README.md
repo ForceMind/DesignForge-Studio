@@ -105,4 +105,4 @@ node tools/forge.mjs apply examples/Orbit.project.json examples/Rename-revenue.p
 - [P0–P3 实施与验收清单](docs/DESIGN_QUALITY_BACKLOG.md)
 - [分阶段路线图](docs/ROADMAP.md)
 
-本地质量检查已支持同类比较、断点边界、主题与控件状态采样。实际覆盖和未验证项见[质量报告](docs/QUALITY_REPORT.md)。模型驱动的自动精修仍未交付。
+本地质量检查已支持同类比较、断点边界、主题与控件状态采样。实际覆盖和未验证项见[质量报告](docs/QUALITY_REPORT.md)。现有主题等色的填充可逐项审批绑定到已有 Token。模型驱动的自动精修仍未交付。

@@ -577,3 +577,62 @@ test("locked instance keeps its owner and projected breakpoint source across sel
   );
   expect(await stored(page)).toBe(before);
 });
+
+test("review one equivalent binding, cancel, approve, recheck and undo without changing the second group", async ({
+  page,
+}, info) => {
+  const p = fixture();
+  p.boards[0].nodes = ["alpha", "beta"].map((id, i) => ({
+    ...node(id, "frame", 10, 20 + i * 100, 420, 80),
+    layout: { mode: "flex", gap: 8 },
+    children: [0, 1, 2].map((j) =>
+      node(
+        id + j,
+        "button",
+        0,
+        0,
+        100,
+        48,
+        { fill: j === 2 ? "#5C4ACF" : "$primary", color: "#FFFFFF" },
+        "OK",
+      ),
+    ),
+  }));
+  await open(page, p);
+  const before = await stored(page);
+  await run(page);
+  const buttons = page.locator('[data-action="review-quality-fill"]');
+  await expect(buttons).toHaveCount(2);
+  await buttons.first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("approve-fill.png") });
+  const review = async (accept) => {
+    const dialog = page.waitForEvent("dialog").then(async (d) => {
+      const message = d.message();
+      if (accept) await d.accept();
+      else await d.dismiss();
+      return message;
+    });
+    await buttons.first().click();
+    expect(await dialog).toContain("#alpha2 填充");
+  };
+  await review(false);
+  expect(await stored(page)).toBe(before);
+  await expect(buttons).toHaveCount(2);
+  await review(true);
+  await expect(buttons).toHaveCount(1);
+  const after = JSON.parse(await stored(page)),
+    expected = JSON.parse(before);
+  expected.boards[0].nodes[0].children[2].style.fill = "$primary";
+  expected.updatedAt = after.updatedAt;
+  expect(after).toEqual(expected);
+  const checked = await download(page);
+  expect(checked.baseHash).toBe(hashProject(after));
+  expect(
+    checked.findings.filter((f) => f.ruleId === "QC01").map((f) => f.nodeId),
+  ).toEqual(["beta2"]);
+  await page.locator("#undo").click();
+  expect(await stored(page)).toBe(before);
+  await expect(buttons).toHaveCount(0);
+  await run(page);
+  await expect(buttons).toHaveCount(2);
+});

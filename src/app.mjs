@@ -1,3 +1,4 @@
+import { fillProposal, applyApprovedFill } from "./quality-refinement.mjs";
 import {
   assertQualityReport,
   buildQualityReport,
@@ -963,6 +964,38 @@ async function runQuality() {
       .querySelector('[data-action="run-quality"]')
       ?.focus({ preventScroll: true });
   }
+}
+function reviewQualityFill(index) {
+  if (gesture || !qualityCurrent()) return toast("请重新运行质量检查");
+  const report = qualityReport,
+    f = report.findings[index];
+  const proposal = f && fillProposal(project, report, f);
+  if (!proposal) return toast("没有可安全应用的建议");
+  if (
+    !confirm(
+      `只更新画板 #${proposal.boardId} 的 #${proposal.nodeId} 填充？\n${proposal.before} → ${proposal.after}\n现有主题颜色相同。此后会随 Token 改变。可单步撤销。`,
+    )
+  )
+    return toast("已取消，未修改项目");
+  try {
+    if (report !== qualityReport || gesture) throw Error("检查范围已变化");
+    const next = applyApprovedFill(
+      project,
+      report,
+      currentQualityContext(),
+      index,
+      proposal,
+    );
+    project = next;
+  } catch (error) {
+    return toast("未应用建议：" + error.message);
+  }
+  record();
+  render();
+  toast("已替换一项填充，可撤销。正在复检");
+  runQuality().catch((error) =>
+    toast("替换已保存，复检失败：" + error.message),
+  );
 }
 function renderAudit() {
   const staticIssues = auditProject(project),
@@ -3626,6 +3659,9 @@ function bindStatic() {
             "application/json",
           );
           toast("Patch 模板已导出，按需编辑再用 CLI 应用");
+          break;
+        case "review-quality-fill":
+          reviewQualityFill(Number(a.dataset.finding));
           break;
         case "run-quality":
           runQuality().catch((error) => toast(error.message));

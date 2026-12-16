@@ -1,3 +1,4 @@
+import { fillProposal } from "./quality-refinement.mjs";
 import { escapeHtml as esc } from "./core.mjs";
 const groups = {
   geometry: "布局",
@@ -34,6 +35,11 @@ function peerSummary(f) {
     })
     .join("");
 }
+function reviewMarkup(project, report, f) {
+  const proposal = fillProposal(project, report, f);
+  if (!proposal) return "";
+  return `<p class="property-help">填充 ${esc(proposal.before)} → ${esc(proposal.after)}。现有主题颜色相同，以后会跟随 Token 变化。</p><button type="button" class="btn-small" data-action="review-quality-fill" data-finding="${report.findings.indexOf(f)}">审核此项替换</button>`;
+}
 export function qualityPanelMarkup(view, report, current, project) {
   const filtered = current
     ? report.findings.filter(
@@ -54,6 +60,7 @@ export function qualityPanelMarkup(view, report, current, project) {
     ${f.provenance.activeMaxWidths.length ? `<p class="property-help">${{ component: "组件源", instance: "实例", layer: "图层" }[f.provenance.breakpointOrigin]}断点 · ${f.provenance.activeMaxWidths.join(" / ")} px</p>` : ""}
     ${peerSummary(f)}
     <p class="property-help">${esc(f.guidance)}</p>
+    ${reviewMarkup(project, report, f)}
     <details><summary>查看测量证据</summary><pre>${esc(JSON.stringify(f.evidence, null, 2))}</pre></details>
   </article>`,
     )
@@ -62,7 +69,7 @@ export function qualityPanelMarkup(view, report, current, project) {
     ? report.coverage.filter((c) => c.status !== "measured")
     : [];
   return `<section class="quality-panel" aria-label="本地设计质量">
-    <div class="panel-section-title">本地设计质量 <small>只读</small></div>
+    <div class="panel-section-title">本地设计质量 <small>检查只读</small></div>
     <p class="property-help">可测量当前预览或比较常用尺寸。圆角、字号和热区使用参考值。</p>
     <div class="singlefield"><label for="quality-scope">检查范围</label><select id="quality-scope">${options({ selection: "所选图层及子层", board: "当前画板", project: "所有画板" }, view.scope)}</select></div>
     <div class="singlefield"><label for="quality-widthMode">测量模式</label><select id="quality-widthMode"${view.scope === "project" ? " disabled" : ""}>${options({ preview: "当前预览", matrix: "390 / 768 / 1440 px", breakpoints: "自定义断点及边界", themes: "基础色与项目主题", states: "控件状态" }, view.widthMode)}</select></div>

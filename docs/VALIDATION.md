@@ -340,4 +340,11 @@ run37 在5a17130：190 Node通过；Chrome124/125、Firefox和WebKit各118/119�
 
 ### 只读定位与例外补测
 
+[只读阶段 CI](https://github.com/ForceMind/DesignForge-Studio/actions/runs/49772529708) Chrome 157 项通过，Firefox 和 WebKit 各 150 项通过、7 项跳过。
+
 - 锁定实例中的源按钮在 550 px 命中组件源样式，551 px 不命中。点击 550 px 的结果切换预览并定位实例，localStorage 保持原值。补充交错布局、重叠、重排、语义色及选区无适用控件的反例。Node 236 项，本地质量套件 Chromium 13 项，Firefox 12 项通过及 1 项 CDP 跳过。
+
+### 逐项填充审批
+
+- [主题、断点、状态与混排 CI](https://github.com/ForceMind/DesignForge-Studio/actions/runs/49772111029) Chrome 156 项通过，Firefox / WebKit 各 149 项通过，分别跳过 6 项 Chrome 像素检查和 1 项 CDP 字体检查。Orbit 本地三尺寸叠加文字压力触达 240 条上限，不能视为整稿通过。
+- 加入审批后本地 Node 240 项通过。Chromium 质量测试 14 项通过，Firefox 13 项通过、1 项 CDP 跳过。tests/quality-refinement.test.mjs 覆盖哈希、锁、范围、主题、篡改审批和失败回滚。tests/browser/quality.spec.mjs 比对两组控件的取消、单项批准、自动复检、原稿撤销与二次检查，保留 approve-fill.png。

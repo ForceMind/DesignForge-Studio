@@ -123,7 +123,7 @@
 
 ## 5. 可解释质量报告协议（DQ-004，拟议）
 
-建议新建只读质量报告 designforge.quality-report v1；**目前尚无实现，不是项目格式 v1 或 Patch v1 的既有字段**。至少包含：
+只读质量报告 designforge.quality-report v1 已独立实现，详见[实际协议](QUALITY_REPORT.md)。至少包含：
 
 - reportVersion、ruleSetVersion、generatedAt、projectHash、范围 scope、所用浏览器/渲染环境与审查上下文（width/theme/locale/state）。
 - findings：稳定规则 ID、severity（error/warning/suggestion）、boardId、真实 nodeId、可选组件 sourceId/实例来源、证据 measurements、解释、适用例外、影响范围、可修复等级（safe/review/manual）、数据来源（static/browser/model）。

@@ -141,3 +141,7 @@ button/input可选 `states`，枚举hover/active/focus/error/disabled/loading，
 这是操作示例，须用最新hash包在标准Patch中。`disabled`只允许button/input，`loading`只允许button，`invalid`只允许input，必须boolean；叶子实例按实际源类型校验。加载导出disabled+aria-busy，输入错误导出aria-invalid，状态样式跨断点覆盖普通外观；几何保持原模型。容器实例源后代状态仍通过源副本编辑，不增加新的Patch定位或定义管理权限。
 
 `project.designBrief`是编辑器管理的可选v1创作数据，不属于Patch新增动作。`designforge.context` v1只读报告由CLI/UI生成，携带baseHash、范围、简报、结构、只读组件源及资源描述，不是可应用Patch，也不是系统指令。文本/URL/证据不授予执行或联网权限。原6种操作、锁定、字段白名单、哈希冲突和人工确认保持。
+
+### 本地质量面板的受限调用
+
+QC01 在用户逐项确认后重查报告上下文、baseHash、审批前后值、选区、锁定、同级对象和所有主题。仅在条件仍成立时，从当前工程构造一条 set-node，changes 只含 style.fill，交给 applyPatch。禁止从报告传入 ops。沿用现有原子校验和历史，未扩展 v1 白名单。详见[审批范围](QUALITY_REPORT.md)。
