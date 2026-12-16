@@ -449,6 +449,21 @@ test("custom boundaries, isolated theme and control evidence, and mixed script r
     ),
   ).toBe(true);
   await expect(page.locator("#world [data-df-state]")).toHaveCount(0);
+  const evidence = page.locator("[data-quality-observations]");
+  await evidence.locator("summary").click();
+  await expect(evidence).toContainText("字形回退、状态可识别性未验证");
+  await expect(evidence).toContainText("焦点轮廓 solid 2px");
+  await expect(evidence).toContainText("片段高");
+  expect(observed("focus", "responsive").styleChanges).toContainEqual({
+    property: "color",
+    before: "rgb(255, 255, 255)",
+    after: "rgb(187, 187, 187)",
+  });
+  await evidence
+    .locator(".quality-observation")
+    .filter({ hasText: "焦点轮廓 solid 2px" })
+    .first()
+    .scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("quality-states.png") });
 });
 

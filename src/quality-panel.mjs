@@ -40,6 +40,84 @@ function reviewMarkup(project, report, f) {
   if (!proposal) return "";
   return `<p class="property-help">填充 ${esc(proposal.before)} → ${esc(proposal.after)}。现有主题颜色相同，以后会跟随 Token 变化。</p><button type="button" class="btn-small" data-action="review-quality-fill" data-finding="${report.findings.indexOf(f)}">审核此项替换</button>`;
 }
+const stateLabels = {
+  hover: "悬停",
+  active: "按下",
+  focus: "焦点",
+  error: "错误",
+  disabled: "禁用",
+  loading: "加载",
+};
+const cssLabels = {
+  color: "文字色",
+  backgroundColor: "填充",
+  borderTopColor: "边框色",
+  opacity: "透明度",
+  outlineStyle: "轮廓",
+  outlineWidth: "轮廓宽度",
+};
+function observationSummary(report) {
+  const entries = report.coverage.flatMap((view) =>
+    view.observations.map((o) => ({ view, o })),
+  );
+  if (!entries.length) return "";
+  const content = entries
+    .slice(0, 48)
+    .map(({ view, o }) => {
+      const owner = "#" + o.nodeId + (o.sourceId ? " / 源 #" + o.sourceId : "");
+      const title = [
+        owner,
+        view.boardId,
+        view.width + " px",
+        view.theme ?? "基础",
+        stateLabels[o.state || view.controlState],
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const lines = [];
+      if (o.ruleId === "QI02") {
+        if (o.state === "focus")
+          lines.push(
+            o.outlineStyle === "none" || o.outlineWidth === "0px"
+              ? "未测到 CSS 焦点轮廓"
+              : "焦点轮廓 " + o.outlineStyle + " " + o.outlineWidth,
+          );
+        if (o.state === "loading")
+          lines.push(
+            "加载伪元素 " +
+              (o.beforeContent === "none" ? "未生成" : o.beforeWidth),
+          );
+        if (o.state === "error")
+          lines.push(o.invalid ? "已设置错误属性" : "未设置错误属性");
+        if (o.disabled) lines.push("已禁用");
+        if (o.styleChanges === null) lines.push("未采集默认样式");
+        else if (!o.styleChanges.length)
+          lines.push("抽样 CSS 属性与默认值相同");
+        else
+          for (const d of o.styleChanges)
+            lines.push(
+              cssLabels[d.property] + " " + d.before + " → " + d.after,
+            );
+      } else {
+        for (const [key, v] of Object.entries(o.samples))
+          lines.push(
+            { cjk: "中日韩", latin: "拉丁", number: "数字或金额" }[key] +
+              " · 字号 " +
+              v.fontSize +
+              " / 字重 " +
+              v.fontWeight +
+              " / 行高 " +
+              v.lineHeight +
+              " · 片段高 " +
+              v.fragmentHeightPx +
+              " px",
+          );
+      }
+      return `<div class="quality-observation"><strong>${esc(title)}</strong>${lines.map((line) => `<p>${esc(line)}</p>`).join("")}</div>`;
+    })
+    .join("");
+  return `<details class="quality-limits" data-quality-observations><summary>文字与控件实测（${entries.length}）</summary><p>字形回退、状态可识别性未验证。片段高度取自浏览器文字范围。</p>${content}${entries.length > 48 ? "<p>这里只显示前 48 条，完整记录见导出报告。</p>" : ""}</details>`;
+}
 export function qualityPanelMarkup(view, report, current, project) {
   const filtered = current
     ? report.findings.filter(
@@ -80,7 +158,7 @@ export function qualityPanelMarkup(view, report, current, project) {
     <p class="property-help" role="status" data-quality-status data-audit-stale="${report && !current ? "true" : "false"}">${current ? `本次测量：${report.findings.length} 项 · ${report.context.boards.length} 个测量视图` : report ? "质量报告已过期，请重新检查。" : "尚未运行质量检查。"}</p>
     ${
       current
-        ? `<div class="singlefield"><label for="quality-rule">规则</label><select id="quality-rule">${options({ all: "全部规则", ...Object.fromEntries(report.findings.filter((f) => view.group === "all" || view.group === f.group).map((f) => [f.ruleId, f.ruleId + " · " + esc(f.title)])) }, view.rule)}</select></div><div class="fieldrow"><div class="fieldcol"><label for="quality-group">类别</label><select id="quality-group">${options({ all: "全部", ...groups }, view.group)}</select></div><div class="fieldcol"><label for="quality-severity">解读</label><select id="quality-severity">${options({ all: "全部", ...severities }, view.severity)}</select></div></div>
+        ? `${observationSummary(report)}<div class="singlefield"><label for="quality-rule">规则</label><select id="quality-rule">${options({ all: "全部规则", ...Object.fromEntries(report.findings.filter((f) => view.group === "all" || view.group === f.group).map((f) => [f.ruleId, f.ruleId + " · " + esc(f.title)])) }, view.rule)}</select></div><div class="fieldrow"><div class="fieldcol"><label for="quality-group">类别</label><select id="quality-group">${options({ all: "全部", ...groups }, view.group)}</select></div><div class="fieldcol"><label for="quality-severity">解读</label><select id="quality-severity">${options({ all: "全部", ...severities }, view.severity)}</select></div></div>
     ${report.context.omittedViews ? `<p class="property-help">最多测量 24 个宽度，另有 ${report.context.omittedViews} 个视图未验证。</p>` : ""}
     ${report.limits.truncated ? '<p class="property-help">报告达到条数上限；可缩小范围后复查。</p>' : ""}
     ${missing.map((c) => `<p class="property-help">${esc(c.boardId)} · ${c.width}px · ${esc(c.theme ?? "基础")} · ${esc(c.controlState ?? "预览")}：${esc(c.reason)}</p>`).join("")}

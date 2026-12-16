@@ -43,7 +43,19 @@ export function typographySample(el, style, hidden, scale) {
     samples,
   };
 }
-export function controlSample(el, s) {
+const properties = [
+  "color",
+  "backgroundColor",
+  "borderTopColor",
+  "opacity",
+  "outlineStyle",
+  "outlineWidth",
+];
+export function controlBaseline(el) {
+  const s = el.ownerDocument.defaultView.getComputedStyle(el);
+  return Object.fromEntries(properties.map((key) => [key, s[key]]));
+}
+export function controlSample(el, s, baseline) {
   const state = el.dataset.dfState;
   if (!state || !el.matches("button,input")) return null;
   const pseudo =
@@ -54,6 +66,15 @@ export function controlSample(el, s) {
     ruleId: "QI02",
     state,
     method: "forced-css",
+    styleChanges: baseline
+      ? properties
+          .filter((key) => s[key] !== baseline[key])
+          .map((property) => ({
+            property,
+            before: baseline[property],
+            after: s[property],
+          }))
+      : null,
     interactiveStyles: el.hasAttribute("data-df-interactive"),
     foreground: s.color,
     fill: s.backgroundColor,

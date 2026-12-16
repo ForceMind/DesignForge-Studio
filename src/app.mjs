@@ -1,3 +1,4 @@
+import { controlBaseline } from "./quality-observations.mjs";
 import { fillProposal, applyApprovedFill } from "./quality-refinement.mjs";
 import {
   assertQualityReport,
@@ -864,7 +865,7 @@ async function runQuality() {
     !gesture &&
     project === snapshot &&
     JSON.stringify(context) === JSON.stringify(currentQualityContext());
-  const read = (main, scale, board) => {
+  const read = (main, scale, board, baselines) => {
     const observations = [];
     const width =
       Math.round((main.getBoundingClientRect().width / scale) * 100) / 100;
@@ -873,7 +874,7 @@ async function runQuality() {
           width,
           findings: auditRenderedBoard(main, {
             scale,
-            quality: { board, observations },
+            quality: { board, observations, baselines },
           }),
           observations,
           ...(context.scenario === "normal-and-text-expansion"
@@ -924,6 +925,7 @@ async function runQuality() {
     document.body.appendChild(host);
     try {
       const main = root.querySelector(".df-board");
+      const baselines = new Map();
       if (sample.controlState) {
         for (const el of main.querySelectorAll(
           "button.df-node,input.df-node",
@@ -934,6 +936,10 @@ async function runQuality() {
             el.matches(":disabled,[aria-invalid=true]")
           )
             continue;
+          if (baselines.size < 2000) baselines.set(el, controlBaseline(el));
+        }
+        // Read all defaults before changing CSS on any peer.
+        for (const el of baselines.keys()) {
           el.dataset.dfState = sample.controlState;
           if (["disabled", "loading"].includes(sample.controlState))
             el.disabled = true;
@@ -946,7 +952,7 @@ async function runQuality() {
       main.getBoundingClientRect();
       await document.fonts.ready;
       if (!valid()) return;
-      const result = read(main, 1, board);
+      const result = read(main, 1, board, baselines);
       if (result) measurements.set(key, result);
     } finally {
       host.remove();

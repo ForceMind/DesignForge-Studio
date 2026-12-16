@@ -494,8 +494,8 @@ export function auditRenderedBoard(
     }
     if (quality?.observations) {
       const observation =
-        controlSample(el, style(el)) ??
-        (el.matches(".df-text,.df-button,.df-pill")
+        controlSample(el, style(el), quality.baselines?.get(el)) ??
+        (!quality.baselines?.size && el.matches(".df-text,.df-button,.df-pill")
           ? typographySample(el, style, hidden, scale)
           : null);
       if (observation) {

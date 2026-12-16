@@ -2698,3 +2698,14 @@ select:focus-visible {
   padding: 6px;
   background: var(--ui-soft);
 }
+.quality-observation {
+  padding: 8px;
+  margin: 6px 0;
+  background: var(--ui-soft);
+  border-radius: 6px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.quality-observation p {
+  margin: 4px 0 0;
+}
