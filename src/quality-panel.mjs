@@ -14,6 +14,26 @@ function options(values, current) {
     )
     .join("");
 }
+function peerSummary(f) {
+  const labels = {
+    gap: "间距",
+    alignment: "对齐坐标",
+    radiusPx: "圆角",
+    borderPx: "边框",
+    fill: "填充",
+    stroke: "描边",
+    color: "文字色",
+  };
+  return (f.evidence.differences || [])
+    .map((d) => {
+      const values =
+        d.deltaPx === undefined
+          ? `${d.actual}，参照 ${d.reference}`
+          : `${d.actualPx ?? d.actual} px，参照 ${d.referencePx ?? d.reference} px（${d.deltaPx > 0 ? "+" : ""}${d.deltaPx} px）`;
+      return `<p class="property-help">${esc(labels[d.field] || d.field)} · ${esc(values)} · #${esc(d.referenceNodeId)}</p>`;
+    })
+    .join("");
+}
 export function qualityPanelMarkup(view, report, current, project) {
   const filtered = current
     ? report.findings.filter(
@@ -30,6 +50,9 @@ export function qualityPanelMarkup(view, report, current, project) {
     <button type="button" class="issue-row" data-auditboard="${esc(f.boardId)}" data-auditnode="${esc(f.nodeId)}" data-quality-rule="${esc(f.ruleId)}" data-quality-width="${f.width}">
     <strong class="issue-code">${esc(f.ruleId)} · ${severities[f.severity]}</strong><span>${esc(f.title)}</span>
     <small>${esc(project.boards.find((b) => b.id === f.boardId)?.name || f.boardId)} · #${esc(f.nodeId)}${f.sourceId ? " / 源 #" + esc(f.sourceId) : ""} · ${f.width}px · ${esc(f.theme ?? "基础")} · ${esc(f.controlState ?? (report.context.widthMode === "preview" ? "预览" : "默认"))} · ${f.scenario === "text-expansion" ? "+30% 文字模拟" : "原稿"}</small></button>
+    ${f.provenance.ownerLocked ? '<p class="property-help">图层或父级已锁定</p>' : ""}
+    ${f.provenance.activeMaxWidths.length ? `<p class="property-help">${{ component: "组件源", instance: "实例", layer: "图层" }[f.provenance.breakpointOrigin]}断点 · ${f.provenance.activeMaxWidths.join(" / ")} px</p>` : ""}
+    ${peerSummary(f)}
     <p class="property-help">${esc(f.guidance)}</p>
     <details><summary>查看测量证据</summary><pre>${esc(JSON.stringify(f.evidence, null, 2))}</pre></details>
   </article>`,

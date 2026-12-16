@@ -30,3 +30,5 @@
 - 报告发布前校验版本、预算、视图归属和各规则的关键证据。测量的主题、状态和宽度参与去重。完整排列、翻译质量、实际键盘和逐字字体不在覆盖内。
 
 在 tests/browser/quality.spec.mjs 中复现，Actions 的 browser-evidence 包含同类对照截图、六套工程的 JSON 报告和 Chromium 的 platform-fonts.json。后者来自测试端 DevTools，反映混排节点的实际字体及字形计数，不能推断每个字符对应的字体。
+
+每条发现的 provenance.ownerLocked 表示持久化目标或其祖先锁定。activeMaxWidths 按级联顺序列出该目标命中的断点，breakpointOrigin 区分普通图层、实例自身和组件源。只表示该层声明的生效区间，不能直接归因为某个属性造成异常。面板同时显示同类差值与参照 ID。

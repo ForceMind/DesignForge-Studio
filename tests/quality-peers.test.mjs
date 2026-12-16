@@ -70,3 +70,67 @@ test("control peers require flow and a unique exception to repeated token", () =
   nodes[2].loading = true;
   assert.deepEqual(inspect(nodes, true), []);
 });
+
+test("regular columns, staggered art direction, overlapping cards and reordered rows are left alone", () => {
+  const nodes = instances();
+  for (const pairs of [
+    [
+      [0, 0],
+      [0, 60],
+      [0, 120],
+      [0, 180],
+    ],
+    [
+      [0, 0],
+      [0, 60],
+      [0, 120],
+      [38, 190],
+    ],
+    [
+      [0, 0],
+      [0, 60],
+      [0, 120],
+      [0, 152],
+    ],
+    [
+      [0, 0],
+      [0, 120],
+      [0, 60],
+      [0, 180],
+    ],
+  ]) {
+    const hits = [];
+    comparePeers(
+      { nodes },
+      pairs.map(([x, y], i) => ({
+        nodeId: nodes[i].id,
+        rect: { x, y, w: 100, h: 48 },
+      })),
+      600,
+      (...args) => hits.push(args),
+    );
+    assert.deepEqual(hits, []);
+  }
+});
+test("a visually distinct semantic color is never an equivalent binding", () => {
+  const nodes = instances().map(({ id }, i) => ({
+    id,
+    type: "button",
+    style: { fill: i === 2 ? "$danger" : "$primary" },
+  }));
+  const hits = [];
+  comparePeers(
+    { nodes: [{ id: "list", layout: { mode: "grid" }, children: nodes }] },
+    [
+      { nodeId: "list" },
+      ...nodes.map((n) => ({
+        nodeId: n.id,
+        rect: { w: 100, h: 44 },
+        fill: n.style.fill === "$danger" ? "rgb(255, 0, 0)" : "rgb(0, 0, 0)",
+      })),
+    ],
+    800,
+    (...args) => hits.push(args),
+  );
+  assert.deepEqual(hits, []);
+});

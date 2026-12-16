@@ -537,3 +537,43 @@ for (const name of [
     expect(await stored(page)).toBe(before);
   });
 }
+
+test("locked instance keeps its owner and projected breakpoint source across selection and navigation", async ({
+  page,
+}) => {
+  const p = fixture();
+  p.boards[1].nodes[0].locked = true;
+  p.components[0].variants[0].root.children[0].responsive = [
+    { maxWidth: 550, changes: { w: 28 } },
+  ];
+  await open(page, p);
+  const before = await stored(page);
+  await page.locator('[data-board="second"]').click();
+  await page.locator("#quality-widthMode").selectOption("breakpoints");
+  await run(page);
+  const report = await download(page);
+  const hits = report.findings.filter(
+    (f) =>
+      f.nodeId === "instance" &&
+      f.sourceId === "sourceButton" &&
+      f.ruleId === "QI01",
+  );
+  expect(hits.find((f) => f.width === 550).provenance).toEqual({
+    ownerLocked: true,
+    breakpointOrigin: "component",
+    activeMaxWidths: [550],
+  });
+  expect(hits.find((f) => f.width === 551).provenance.activeMaxWidths).toEqual(
+    [],
+  );
+  const item = page
+    .locator('[data-quality-rule="QI01"][data-quality-width="550"]')
+    .first();
+  await expect(item.locator("..")).toContainText("组件源断点");
+  await item.click();
+  await expect(page.locator("#preview-width")).toHaveValue("550");
+  await expect(page.locator('[data-node-id="instance"]')).toHaveClass(
+    /is-selected/,
+  );
+  expect(await stored(page)).toBe(before);
+});

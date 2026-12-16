@@ -1,6 +1,6 @@
 import { collectBoardBreakpoints } from "./board-breakpoints.mjs";
 import { INTERACTION_STATES } from "./interaction-states.mjs";
-import { hashProject } from "./core.mjs";
+import { hashProject, materializeInstance } from "./core.mjs";
 import { flattenNodes } from "./tree.mjs";
 
 export const QUALITY_FORMAT = "designforge.quality-report";
@@ -309,6 +309,43 @@ function targets(board, roots) {
   return result;
 }
 
+// Keep selection ownership separate from the projected layer that supplied CSS.
+function provenanceFor(board, project) {
+  const owners = new Map(),
+    sources = new Map();
+  for (const { node, parent } of flattenNodes(board.nodes)) {
+    const locked = !!node.locked || !!owners.get(parent?.id)?.locked;
+    owners.set(node.id, { node, locked });
+  }
+  return (finding, width) => {
+    const { node, locked } = owners.get(finding.nodeId);
+    let target = node,
+      origin = "layer";
+    if (node.type === "instance") {
+      if (!sources.has(node.id)) {
+        const root = materializeInstance(node, project);
+        sources.set(
+          node.id,
+          new Map(flattenNodes([root]).map(({ node: n }) => [n.id, n])),
+        );
+      }
+      target = sources.get(node.id).get(finding.sourceId || node.id);
+      origin =
+        finding.sourceId || !Object.hasOwn(node, "responsive")
+          ? "component"
+          : "instance";
+    }
+    return {
+      ownerLocked: locked,
+      breakpointOrigin: origin,
+      activeMaxWidths: (target?.responsive || [])
+        .map((r) => r.maxWidth)
+        .filter((w) => width <= w)
+        .sort((a, b) => b - a),
+    };
+  };
+}
+
 /** Assemble a read-only report from this app's bounded measurements. Never imports patches. */
 export function buildQualityReport(
   project,
@@ -324,11 +361,14 @@ export function buildQualityReport(
     throw Error("Invalid quality result limit");
   const findings = [],
     coverage = [],
-    seen = new Set();
+    seen = new Set(),
+    provenance = new Map();
   let truncated = false;
   for (const view of context.boards) {
     const board = project.boards.find((b) => b.id === view.boardId);
     if (!board) throw Error("Unknown quality report board");
+    if (!provenance.has(board.id))
+      provenance.set(board.id, provenanceFor(board, project));
     const ids = targets(board, context.nodeIds),
       measured = measurements.get(qualitySampleKey(view));
     const incomplete =
@@ -420,6 +460,7 @@ export function buildQualityReport(
         relatedNodeId: f.relatedNodeId || null,
         relatedSourceId: f.relatedSourceId || null,
         scenario,
+        provenance: provenance.get(board.id)(f, view.width),
         title: rule.title,
         guidance: rule.guidance,
         evidence: structuredClone({

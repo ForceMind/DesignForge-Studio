@@ -382,3 +382,36 @@ test("report publication rejects missing evidence, mismatched views and invalid 
     assert.throws(() => assertQualityReport(other), /Invalid quality/);
   }
 });
+
+test("empty state samples are partial and observations cannot leak from other selections", () => {
+  const c = qualityContext(project, {
+    scope: "selection",
+    nodeIds: ["child"],
+    boardId: "board",
+    widthMode: "states",
+  });
+  const measured = new Map(
+    c.boards.map((v) => [
+      qualitySampleKey(v),
+      {
+        width: v.width,
+        findings: [],
+        observations: [
+          { nodeId: "other", state: v.controlState, ruleId: "QI02" },
+        ],
+      },
+    ]),
+  );
+  const report = assertQualityReport(buildQualityReport(project, c, measured));
+  assert.equal(report.coverage[0].status, "measured");
+  assert.ok(
+    report.coverage
+      .slice(1)
+      .every(
+        (v) =>
+          v.status === "partial" &&
+          v.reason.includes("未验证") &&
+          !v.observations.length,
+      ),
+  );
+});

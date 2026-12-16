@@ -337,3 +337,7 @@ run37 在5a17130：190 Node通过；Chrome124/125、Firefox和WebKit各118/119�
 | WebKit12569259300 | b2bab53292fee01ad9856447c3e0fed71518e89bde0f1dd2bfa95f441f1b2c20 | [WebKit尺寸/下拉](screenshots/m1-inspector-measurements-webkit.png) |
 
 本轮没有调高像素阈值或再次自动更新；既有5个视图和12px负向对照继续通过。人工原图检查发现的UI缺陷与自动化通过结果分别记录，不把测试全绿等同视觉完美。最后文档/截图提交后仍须核对PR head的CI；功能代码与此检查点相同。
+
+### 只读定位与例外补测
+
+- 锁定实例中的源按钮在 550 px 命中组件源样式，551 px 不命中。点击 550 px 的结果切换预览并定位实例，localStorage 保持原值。补充交错布局、重叠、重排、语义色及选区无适用控件的反例。Node 236 项，本地质量套件 Chromium 13 项，Firefox 12 项通过及 1 项 CDP 跳过。
